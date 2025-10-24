@@ -127,20 +127,48 @@ async function startServer() {
     });
     
     // Обробка коректного закриття сервера
-    process.on('SIGINT', async () => {
-      console.log('\n⏹️ Отримано сигнал SIGINT. Закриваємо сервер...');
+    const gracefulShutdown = async (signal) => {
+      console.log(`\n⏹️ Отримано сигнал ${signal}. Закриваємо сервер...`);
       
       try {
+        // Закриваємо MongoDB з'єднання
         await closeMongoDB();
         
-        server.close(() => {
+        // Закриваємо Express сервер
+        server.close((err) => {
+          if (err) {
+            console.error('❌ Помилка при закритті Express сервера:', err);
+            process.exit(1);
+          }
           console.log('✅ Express сервер закрито');
           process.exit(0);
         });
+        
+        // Примусове завершення через 5 секунд якщо грацефульний shutdown не спрацював
+        setTimeout(() => {
+          console.log('⚠️ Примусове завершення процесу через таймаут');
+          process.exit(1);
+        }, 5000);
+        
       } catch (error) {
         console.error('❌ Помилка при закритті:', error);
         process.exit(1);
       }
+    };
+    
+    // Обробляємо різні сигнали завершення
+    process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+    process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+    
+    // Обробка необроблених помилок
+    process.on('uncaughtException', (error) => {
+      console.error('❌ Необроблена помилка:', error);
+      gracefulShutdown('UNCAUGHT_EXCEPTION');
+    });
+    
+    process.on('unhandledRejection', (reason) => {
+      console.error('❌ Необроблене відхилення промісу:', reason);
+      gracefulShutdown('UNHANDLED_REJECTION');
     });
     
   } catch (error) {
