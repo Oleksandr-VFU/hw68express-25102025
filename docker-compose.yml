@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  # Сервіс MongoDB
+  mongodb:
+    image: mongo:latest
+    container_name: hw04-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: blog
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - app-network
+
+  # Сервіс Express додатка
+  app:
+    build: .
+    container_name: hw04-express-app
+    restart: unless-stopped
+    environment:
+      MONGODB_URI: mongodb://admin:password@mongodb:27017/blog?authSource=admin
+      NODE_ENV: development
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    volumes:
+      # Синхронізація коду для розробки
+      - ./src:/app/src
+      - ./views:/app/views
+      - ./public:/app/public
+      - ./sessions:/app/sessions
+      # Виключаємо node_modules з синхронізації
+      - /app/node_modules
+    depends_on:
+      - mongodb
+    networks:
+      - app-network
+
+# Створюємо named volume для MongoDB даних
+volumes:
+  mongodb_data:
+
+# Створюємо мережу для зв'язку між сервісами
+networks:
+  app-network:
+    driver: bridge

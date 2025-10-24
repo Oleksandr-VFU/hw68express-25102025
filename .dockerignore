@@ -4,5 +4,7 @@ npm-debug.log
 .gitignore
 README.md
 .env
+.env.docker
 sessions
 .prettierrc
+docker-compose.yml
