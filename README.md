@@ -1,506 +1,270 @@
-# Використання курсорів та агрегаційних запитів у MongoDB через сервер Express
+# Практична робота з Docker, Express та MongoDB
 
-**Автор:** Оleksandr Komnatskyi
-**Тема:** Курсори та агрегаційні запити в MongoDB  
-**Framework:** Express.js + MongoDB Node.js Driver  
+**Автор:** Oleksandr Komnatskyi  
+**Тема:** Контейнеризація Express додатка з MongoDB  
+**Технології:** Docker, Docker Compose, Express.js, MongoDB  
 
 ---
 
 ## **Опис проекту** 📋
 
-Цей проект демонструє практичне використання **курсорів (cursors)** та **агрегаційних запитів (aggregation pipelines)** у MongoDB через Express.js сервер. Проект базується на попередній роботі з MongoDB Atlas інтеграцією та додає нову функціональність для ефективної роботи з великими даними.
+Це практична робота з Docker, що базується на основі створеного та робочого Express сервера з попереднього проекту. Проект демонструє створення, конфігурування та запуск Express-додатків у Docker контейнерах з інтеграцією MongoDB за допомогою Docker Compose.
 
-## **Нова функціональність** ⭐
+**Мета завдання:** Навчитися створювати, конфігурувати та запускати Express-додатки у Docker контейнерах, інтегруючи їх з базою даних MongoDB за допомогою Docker Compose.
 
-### **Реалізація курсорів у моделях** 📊
+## **Структура проекту** 📁
 
-**UserModel.getAllWithCursor():**
-```javascript
-static async getAllWithCursor() {
-  const cursor = db.collection('users').find({});
-  const users = [];
-  
-  // Використовуємо курсор для ітерації без завантаження всіх даних у пам'ять
-  await cursor.forEach(user => {
-    users.push(user);
-  });
-  
-  return users;
-}
 ```
-
-**ArticleModel.getAllWithCursor():**
-```javascript
-static async getAllWithCursor() {
-  const cursor = db.collection('articles').find({}).sort({ createdAt: -1 });
-  const articles = [];
-  
-  // Використовуємо курсор для ітерації без завантаження всіх даних у пам'ять
-  await cursor.forEach(article => {
-    articles.push(article);
-  });
-  
-  return articles;
-}
+hw04-mongodb-docker/
+├── Dockerfile                    # Конфігурація Docker контейнера
+├── docker-compose.yml           # Оркестрація сервісів
+├── .dockerignore               # Файли для виключення з образу
+├── .env.docker                 # Environment змінні для Docker
+├── package.json                # Залежності Node.js
+├── src/
+│   ├── server.mjs             # Express сервер з грацефульним shutdown
+│   ├── config/
+│   │   ├── database.mjs       # Підключення до MongoDB
+│   │   └── passport.mjs       # Конфігурація аутентифікації
+│   ├── controllers/           # Бізнес логіка
+│   ├── models/               # Моделі даних для MongoDB
+│   ├── routes/               # API маршрути
+│   ├── middleware/           # Проміжне ПЗ
+│   └── views/                # Шаблони Pug/EJS
+└── public/                   # Статичні файли
 ```
-
-### **Методи пошуку та фільтрації** 🔍
-
-**UserModel.findByEmail()** - пошук користувача за email (для авторизації):
-```javascript
-static async findByEmail(email) {
-  const user = await db.collection('users').findOne({ email: email });
-  return user;
-}
-```
-
-**UserModel.getByRole()** - фільтрація користувачів за роллю:
-```javascript
-static async getByRole(role) {
-  const users = await db.collection('users').find({ role: role }).toArray();
-  return users;
-}
-```
-
-**ArticleModel.getByAuthor()** - статті конкретного автора:
-```javascript
-static async getByAuthor(authorId) {
-  const articles = await db.collection('articles')
-    .find({ authorId: parseInt(authorId) })
-    .sort({ createdAt: -1 })
-    .toArray();
-  return articles;
-}
-```
-
-**ArticleModel.getByCategory()** - статті за категорією:
-```javascript
-static async getByCategory(category) {
-  const articles = await db.collection('articles')
-    .find({ category: category })
-    .sort({ createdAt: -1 })
-    .toArray();
-  return articles;
-}
-```
-
-**ArticleModel.getByTags()** - пошук статей за тегами:
-```javascript
-static async getByTags(tags) {
-  const articles = await db.collection('articles')
-    .find({ tags: { $in: Array.isArray(tags) ? tags : [tags] } })
-    .sort({ createdAt: -1 })
-    .toArray();
-  return articles;
-}
-```
-
-### **Нові маршрути з курсорами** 🚀
-
-**GET /users/cursor** - отримання користувачів через курсор
-- **Логіка**: Використовує `cursor.forEach()` замість `toArray()`
-- **Переваги**: Ефективна пам'ять при роботі з великими колекціями
-- **Контролер**: `UserController.getUsersWithCursor()`
-
-**GET /articles/cursor** - отримання статей через курсор
-- **Логіка**: Курсор з сортуванням по даті створення
-- **Переваги**: Потокова обробка документів
-- **Контролер**: `ArticleController.getArticlesWithCursor()`
-
-### **Агрегаційні запити для статистики** 📈
-
-**GET /users/statistics** - загальна статистика користувачів
-- **Контролер**: `UserController.getUsersStatistics()`
-- **Агрегація**: Підрахунок загальної кількості та активних користувачів
-
-**GET /articles/statistics** - загальна статистика статей  
-- **Контролер**: `ArticleController.getArticlesStatistics()`
-- **Агрегація**: Підрахунок загальної кількості та опублікованих статей
 
 ---
 
-## **Тестування нових функцій** 🧪
+## **Інструкція з розгортання Docker контейнера** 🚀
 
-### **Тестування курсорів**
+### **Передумови**
 
-**Отримати користувачів через курсор:**
-```bash
-GET http://localhost:3000/users/cursor
-```
+1. **Встановіть Docker Desktop**
+   - Завантажте з https://www.docker.com/products/docker-desktop
+   - Увімкніть віртуалізацію в BIOS (Intel VT-x / AMD-V)
+   - Перезапустіть систему після встановлення
 
-**Очікувана відповідь:**
-```json
-{
-  "message": "Отримано 13 користувачів за допомогою курсора",
-  "method": "cursor",
-  "users": [
-    {
-      "_id": "ObjectId",
-      "id": 1,
-      "name": "John Doe",
-      "email": "admin@example.com",
-      "role": "admin",
-      "age": 35
-    }
-  ]
-}
-```
+2. **Перевірте встановлення:**
+   ```bash
+   docker --version
+   docker compose version
+   ```
 
-**Отримати статті через курсор:**
-```bash
-GET http://localhost:3000/articles/cursor
-```
-
-**Очікувана відповідь:**
-```json
-{
-  "message": "Отримано 11 статей за допомогою курсора",
-  "method": "cursor",
-  "articles": [
-    {
-      "_id": "ObjectId",
-      "title": "Стаття про MongoDB",
-      "author": "John Doe",
-      "createdAt": "2024-10-24T10:00:00.000Z"
-    }
-  ]
-}
-```
-
-### **Тестування агрегаційних запитів**
-
-**Статистика користувачів:**
-```bash
-GET http://localhost:3000/users/statistics
-```
-
-**Очікувана відповідь:**
-```json
-{
-  "message": "Статистика користувачів",
-  "method": "aggregation",
-  "statistics": {
-    "totalUsers": 13,
-    "activeUsers": 11,
-    "byRole": [
-      { "_id": "admin", "count": 2 },
-      { "_id": "user", "count": 8 },
-      { "_id": "editor", "count": 2 },
-      { "_id": "moderator", "count": 1 }
-    ]
-  }
-}
-```
-
-**Статистика статей:**
-```bash
-GET http://localhost:3000/articles/statistics
-```
-
-**Очікувана відповідь:**
-```json
-{
-  "message": "Статистика статей",
-  "method": "aggregation",
-  "statistics": {
-    "totalArticles": 11,
-    "publishedArticles": 9,
-    "byAuthor": [
-      { "_id": "John Doe", "count": 3 },
-      { "_id": "Jane Smith", "count": 2 },
-      { "_id": "Bob Wilson", "count": 2 }
-    ]
-  }
-}
-```
-```
-
-### **Успадкована функціональність** 🏗️
-
-**З попередніх проектів:**
-- **Express.js 5.1.0 сервер** з MongoDB Atlas інтеграцією
-- **Passport.js авторизація** з LocalStrategy (використовує `UserModel.findByEmail()`)
-- **Повний набір CRUD операцій** (insertOne/Many, updateOne/Many, replaceOne, deleteOne/Many, find)
-- **Безпечні сесії** з file storage та 13 користувачів + 11 статей  
-- **Pug + EJS шаблонізатори** з динамічним контентом
-- **Захищені маршрути** з ролями (admin, editor, moderator, user)
-- **Методи пошуку**: `getByRole()`, `getByAuthor()`, `getByCategory()`, `getByTags()`
-
-### **Тестові акаунти**
-- `admin@example.com` / `admin123` - повний доступ
-- `user@example.com` / `user123` - базовий доступ
-
-## Запуск проекту
-
-### 🚀 Швидкий старт для викладача/тестувальника
-
-**Без створення власного MongoDB Atlas - використайте готову БД:**
+### **Крок 1: Клонування та підготовка**
 
 ```bash
-# 1. Встановіть залежності
-npm install
+# Перейдіть до директорії проекту
+cd hw04-mongodb-docker
 
-# 2. Створіть .env файл з готовими налаштуваннями
-# Windows (PowerShell):
-copy .env.example .env
-# Linux/macOS:
-cp .env.example .env
-
-# 3. Запустіть сервер
-npm start
+# Перевірте наявність необхідних файлів
+ls -la
 ```
 
-**Готово!** Додаток буде працювати з готовою базою даних (13 користувачів + 11 статей)
-- Сервер: http://localhost:3000
-- Логін: `admin@example.com` / `admin123`
+**Очікувані файли:**
+- `Dockerfile` - конфігурація контейнера додатка
+- `docker-compose.yml` - оркестрація сервісів
+- `.env.docker` - змінні середовища для контейнерів
+
+### **Крок 2: Запуск Docker Compose**
+
+```bash
+# Запустіть всі сервіси (Express + MongoDB)
+docker compose up --build
+
+# Або у фоновому режимі
+docker compose up -d --build
+```
+
+**Очікувані повідомлення:**
+```
+✅ MongoDB готовий до підключень
+🚀 Server is running on port 3000
+🌐 http://localhost:3000
+```
+
+### **Крок 3: Перевірка запущених контейнерів**
+
+```bash
+# Перевірте статус контейнерів
+docker compose ps
+
+# Переглядайте логи в реальному часі
+docker compose logs -f app
+```
 
 ---
 
-### ⚙️ Повна інсталяція для розробки
+## **Тестування сервера** 🧪
 
-**Якщо потрібен повний доступ до БД (створення/редагування):**
+### **1. Перевірка доступності додатка**
 
-### 1. Встановлення
+**Відкрийте браузер:**
+```
+http://localhost:3000
+```
+
+**Очікуваний результат:**
+- Головна сторінка Express додатка
+- Форма авторизації або дашборд
+- Відсутність помилок у логах
+
+### **2. Тестування автоматичної синхронізації коду**
+
+Завдяки volumes у docker-compose.yml, зміни в коді відобразяються автоматично:
+
+1. **Відкрийте файл для редагування:**
+   ```bash
+   # Приклад: додайте console.log в контролер
+   echo 'console.log("🔄 Код оновлено:", new Date());' >> src/controllers/HomeController.mjs
+   ```
+
+2. **Перевірте логи контейнера:**
+   ```bash
+   docker compose logs -f app
+   ```
+
+3. **Оновіть браузер** - зміни мають бути видимі без перезапуску контейнера
+
+### **3. Тестування підключення до MongoDB**
+
+**Перевірте логи MongoDB:**
 ```bash
-npm install
+docker compose logs mongodb
 ```
 
-### 2. Налаштування MongoDB Atlas
-
-**🎯 ВАРІАНТ А: ГОТОВА БД (тільки читання - для перевірки)**
-```bash
-# Просто скопіюйте файл - налаштування вже готові
-# Windows (PowerShell):
-copy .env.example .env
-# Linux/macOS:
-cp .env.example .env
-```
-
-**📚 ВАРІАНТ Б: ВЛАСНА БД (повний доступ - для розробки)**
-
-1. **Створіть безкоштовний аккаунт на [MongoDB Atlas](https://www.mongodb.com/atlas)**
-2. **Створіть новий кластер** (безкоштовний M0 Sandbox)
-3. **Налаштуйте доступ до мережі:** додайте `0.0.0.0/0` (всі IP)
-4. **Створіть користувача бази даних** з правами читання/запису
-5. **Отримайте connection string** через "Connect" → "Connect your application"
-
-6. **Відредагуйте .env файл:**
-```env
-# Замініть на ваш власний URI для повного доступу
-MONGODB_URI=mongodb+srv://your_username:your_password@your_cluster.mongodb.net/?retryWrites=true&w=majority
-DB_NAME=blog
-SESSION_SECRET=your-secure-secret-key
-PORT=3000
-```
-
-### 3. Запуск сервера
-```bash
-npm start
-```
-
-**🚀 При першому запуску автоматично:**
-- Підключиться до MongoDB Atlas
-- Створить базу даних `blog`
-- Додасть 13 користувачів та 11 статей
-
-**⚠️ ВАЖЛИВО:** Без правильного .env файлу додаток не запуститься!
-
-Сервер доступний на: **http://localhost:3000**
+**Тестові дії:**
+- Спробуйте зареєструватися на сайті
+- Авторизуйтеся з тестовими даними
+- Перевірте створення/читання даних
 
 ---
 
-## **Технічна документація** 📋
+## **Конфігурація Docker** ⚙️
 
-### **Ключові файли для курсорів та агрегації**
+### **Основні конфігураційні файли:**
 
-#### **Моделі з новими методами:**
-- `src/models/User.mjs` - методи `getAllWithCursor()`, `getStatistics()`, `findByEmail()`, `getByRole()`
-- `src/models/Article.mjs` - методи `getAllWithCursor()`, `getStatistics()`, `getByAuthor()`, `getByCategory()`, `getByTags()`
-
-#### **Контролери з новою логікою:**
-- `src/controllers/UserController.mjs` - `getUsersWithCursor()`, `getUserStatistics()`
-- `src/controllers/ArticleController.mjs` - `getArticlesWithCursor()`, `getArticleStatistics()`
-
-#### **Маршрути для тестування:**
-- `src/routes/users.mjs` - роути `/cursor` та `/statistics`
-- `src/routes/articles.mjs` - роути `/cursor` та `/statistics`
-
-#### **Додаткові можливості:**
-- **Passport.js інтеграція**: `UserModel.findByEmail()` для автентифікації
-- **Фільтрація даних**: методи пошуку за ролями, авторами, категоріями, тегами
-- **Безпечні утиліти**: `src/utils/userUtils.mjs` для роботи з req.user
-
-### **Environment налаштування**
-
-Створіть файл `.env` з файлу `.env.example`:
-```bash
-# Windows (PowerShell):
-copy .env.example .env
-
-# Linux/macOS:
-cp .env.example .env
-```
-
-#### **Вміст файлу .env (скопіюйте з .env.example):**
-
-```env
-# Секрет для підпису сесій (ОБОВ'ЯЗКОВО змініть в продакшені!)
-SESSION_SECRET=your-super-secure-session-secret-here
-
-# Режим роботи (development/production)  
-NODE_ENV=development
-
-# Порт сервера
-PORT=3000
-
-# MongoDB Atlas підключення
-# ВАРІАНТ 1: Готова БД автора (readonly - для тестування/перевірки)
-MONGODB_URI=mongodb+srv://student_readonly:simple_password_123@cluster0.3cgin6c.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0
-DB_NAME=blog
-
-# ВАРІАНТ 2: Власна БД (повний доступ - для розробки)
-# Розкоментуйте та замініть на ваші дані:
-# MONGODB_URI=mongodb+srv://your_username:your_password@your_cluster.mongodb.net/?retryWrites=true&w=majority&appName=YourApp
-# DB_NAME=blog
-```
-
-**Пояснення змінних:**
-- `SESSION_SECRET` - секретний ключ для підпису сесій
-- `NODE_ENV` - режим роботи (`development` або `production`)
-- `PORT` - порт сервера (за замовчуванням 3000)
-- `MONGODB_URI` - connection string до MongoDB Atlas
-- `DB_NAME` - назва бази даних (`blog`)
-
-**🎯 Для швидкого запуску:** Використовуйте ВАРІАНТ 1 (готова БД) - просто скопіюйте .env.example в .env без змін.
-
-**📚 Для розробки:** Використовуйте ВАРІАНТ 2 - створіть власний MongoDB Atlas кластер та замініть дані.
-
-### **Основні API ендпоінти**
-
-#### **Курсори:**
-- `GET /users/cursor` - користувачі через cursor.forEach()
-- `GET /articles/cursor` - статті через cursor.forEach()
-
-#### **Агрегація:**
-- `GET /users/statistics` - загальна статистика користувачів
-- `GET /articles/statistics` - загальна статистика статей
+- **`Dockerfile`** - конфігурація образу Express додатка з Node.js LTS
+- **`docker-compose.yml`** - оркестрація сервісів (app + MongoDB) з налаштуваннями мережі та volumes
+- **`.dockerignore`** - файли для виключення з Docker образу (node_modules, .git, .env)
+- **`.env.docker`** - змінні середовища для контейнерів (MONGODB_URI, NODE_ENV, PORT)
 
 ---
 
-## **Детальний опис нових маршрутів** 📋
+## **Корисні команди Docker** 🛠️
 
-### **1. Маршрути з курсорами**
+### **Управління контейнерами:**
 
-#### **GET /users/cursor - Отримання користувачів через курсор**
+```bash
+# Запуск сервісів
+docker compose up --build
 
-**Контролер**: `UserController.getUsersWithCursor()`
+# Запуск у фоновому режимі
+docker compose up -d --build
 
-**Логіка роботи:**
-- Створює курсор для колекції `users`
-- Використовує `cursor.forEach()` для ітерації
-- Обробляє кожен документ окремо без завантаження всіх в пам'ять
-- Повертає масив користувачів з метаданими
+# Зупинка всіх сервісів
+docker compose down
 
-**Переваги перед звичайним find():**
-- Зменшене споживання RAM при великих колекціях
-- Можливість обробки мільйонів записів
-- Контроль над процесом ітерації
+# Перезапуск конкретного сервісу
+docker compose restart app
 
-#### **GET /articles/cursor - Отримання статей через курсор**
+# Перегляд логів
+docker compose logs app
+docker compose logs mongodb
+docker compose logs -f app  # в реальному часі
+```
 
-**Контролер**: `ArticleController.getArticlesWithCursor()`
+### **Діагностика:**
 
-**Логіка роботи:**
-- Створює курсор з сортуванням `{ createdAt: -1 }`
-- Ітерація через `forEach()` зберігає порядок сортування
-- Автоматично закриває курсор після завершення
+```bash
+# Статус контейнерів
+docker compose ps
 
-### **2. Маршрути з агрегацією**
+# Підключення до контейнера
+docker compose exec app sh
+docker compose exec mongodb mongosh
 
-#### **GET /users/statistics - Статистика користувачів**
+# Інформація про образи
+docker images
 
-**Контролер**: `UserController.getUsersStatistics()`
-**Логіка**: Агрегація для підрахунку загальної кількості та активних користувачів
+# Очищення системи
+docker system prune
+```
 
-#### **GET /articles/statistics - Статистика статей**
+### **Перегляд ресурсів:**
 
-**Контролер**: `ArticleController.getArticlesStatistics()`  
-**Логіка**: Агрегація для підрахунку загальної кількості та опублікованих статей
+```bash
+# Використання ресурсів
+docker stats
+
+# Інспекція контейнера
+docker compose exec app env
+```
 
 ---
 
-## **Детальні інструкції з тестування** 🧪
+## **Можливі проблеми та рішення** 🚨
 
-### **Тестування через curl**
+### **Проблема: "Virtualization support not detected"**
 
-#### **1. Тестування курсорів**
+**Рішення:**
+1. Увімкніть віртуалізацію в BIOS (Intel VT-x / AMD-V)
+2. Використайте WSL 2 backend в Docker Desktop
+3. Альтернативно - локальний запуск без Docker
 
-**Тест користувачів через курсор:**
+### **Проблема: Порт 3000 зайнятий**
+
+**Рішення:**
 ```bash
-# Базовий запит
-curl -X GET "http://localhost:3000/users/cursor" \
-  -H "Accept: application/json" \
-  -H "Content-Type: application/json"
-
-# З авторизацією (якщо потрібно)  
-curl -X GET "http://localhost:3000/users/cursor" \
-  -H "Accept: application/json" \
-  -b "connect.sid=s%3A..."
+# Зміна порту в docker-compose.yml
+ports:
+  - "3001:3000"  # використати порт 3001 замість 3000
 ```
 
-**Тест статей через курсор:**
+### **Проблема: MongoDB не запускається**
+
+**Рішення:**
 ```bash
-curl -X GET "http://localhost:3000/articles/cursor" \
-  -H "Accept: application/json"
-```
+# Очистити volumes та перезапустити
+docker compose down -v
+docker compose up --build
 ```
 
-#### **2. Тестування агрегації**
+### **Проблема: Код не оновлюється автоматично**
 
-**Тест статистики користувачів:**
+**Рішення:**
 ```bash
-curl -X GET "http://localhost:3000/users/statistics" \
-  -H "Accept: application/json" \
-  -v
+# Перевірити volumes в docker-compose.yml
+# Перезапустити контейнер
+docker compose restart app
 ```
-
-**Тест статистики статей:**
-```bash 
-curl -X GET "http://localhost:3000/articles/statistics" \
-  -H "Accept: application/json"
-```
-
-
-
-
 
 ---
 
-## **Переваги використання курсорів та агрегації** ⚡
+## **Технічні особливості** 📋
 
-### **Курсори vs toArray()**
-- **Ефективність пам'яті**: cursor.forEach() обробляє документи по одному
-- **Великі колекції**: не завантажує всі дані в пам'ять одразу
-- **Потокова обробка**: можливість зупинки та продовження
+### **Коректний Shutdown**
 
-### **Агрегаційні запити**
-- **Оператори `$group`**: групування документів за критеріями
-- **Функції `$sum`, `$avg`**: математичні обчислення на сервері
-- **Продуктивність**: обчислення виконуються в MongoDB, а не в Node.js
-- **Гнучкість**: складні аналітичні запити через pipeline
+Сервер налаштований для коректного завершення роботи:
+- Обробка сигналів SIGINT/SIGTERM
+- Закриття MongoDB підключення
+- 5-секундний таймаут для примусового завершення
+
+### **Volumes для розробки**
+
+Налаштована синхронізація між локальною системою та контейнером:
+- `./src:/app/src` - код сервера
+- `./views:/app/views` - шаблони
+- `./public:/app/public` - статичні файли
+- `/app/node_modules` - виключено з синхронізації
+
+### **Environment змінні**
+
+Контейнер використовує `.env.docker` для конфігурації:
+- `MONGODB_URI` - підключення до MongoDB контейнера
+- `NODE_ENV=development` - режим розробки
+- `PORT=3000` - порт додатка
 
 ---
 
-## **Висновки** 🎯
-
-Цей проект демонструє:
-1. **Ефективну роботу з курсорами** для обробки великих даних
-2. **Агрегаційні запити MongoDB** для отримання статистики
-3. **Інтеграцію з Express.js** для створення RESTful API
-4. **Практичне використання** MongoDB Driver 6.20.0
-
-**Основні досягнення:**
-- ✅ Реалізовано cursor-based ітерацію в моделях
-- ✅ Створено агрегаційні pipeline для статистики
-- ✅ Додано API ендпоінти для тестування функціональності
-- ✅ Написано повну документацію з прикладами
+**Результат:** Повністю контейнеризований Express додаток з MongoDB, готовий для розробки та деплою.
